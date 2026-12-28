@@ -1,8 +1,25 @@
-from fastapi.testclient import TestClient
-from app.main import app
-client = TestClient(app)
+from app.repositories.account_repository import get_account
+from app.repositories.transaction_repository import get_transaction
 
 def test_transfer_api(client):
-    response = client.post("/transfer", json={"idempotency_key": "INT-TXN-001", "amount": 5000})
+    payload = {
+        "idempotency_key": "INT-TXN-001",
+        "from_account": "ACC1001",
+        "to_account": "ACC1002",
+        "amount": 5000
+    }
+
+    response = client.post("/transfer", json=payload)
+    
+    txn = get_transaction("INT-TXN-001")
+    
+    assert txn is not None
     assert response.status_code == 200
     assert response.json()["message"] == "Transfer completed"
+    assert get_account("ACC1001") == 20000
+    assert get_account("ACC1002") == 55000
+    assert txn["status"] == "SUCCESS"
+    assert txn["amount"] == 5000
+    assert txn["from_account"] == "ACC1001"
+    assert txn["to_account"] == "ACC1002"
+
