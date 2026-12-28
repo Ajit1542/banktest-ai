@@ -1,8 +1,15 @@
 from fastapi import FastAPI,HTTPException
 from app.schemas.transfer import TransferRequest, TransferResponse
 from app.schemas.account import AccountBalanceResponse
-from app.services.banking import transfer_money
+from app.services.banking import (
+    transfer_money,
+    AccountNotFoundError
+)
 from app.services.accounts import get_account_balance
+
+
+
+
 app = FastAPI(title="Banking APP")
 
 @app.get("/")
@@ -16,7 +23,12 @@ def health_check():
 @app.post("/transfer", response_model=TransferResponse)
 def transfer_money_endpoint(request: TransferRequest):
     try:
-        result_message = transfer_money(request.amount, request.idempotency_key)
+        result_message = transfer_money(
+            from_account= request.from_account,
+            to_account= request.to_account,
+            amount= request.amount,
+            idempotency_key= request.idempotency_key
+        )
 
         if result_message == "Transfer failed":
             raise HTTPException(status_code=400, detail=result_message)
@@ -28,6 +40,9 @@ def transfer_money_endpoint(request: TransferRequest):
 
     except ConnectionError as e:
         raise HTTPException(status_code=503, detail=str(e))
+    
+    except AccountNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
     
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))

@@ -1,44 +1,117 @@
-from app.services.payment_gateway import payment_gateway
-from app.repositories.transaction_repository import get_transaction, save_transaction
+from uuid import uuid4
+
+from app.repositories.account_repository import (
+    get_account,
+    update_account_balance
+)
+from app.repositories.transaction_repository import(
+    get_transaction,
+    save_transaction
+)
+
+class AccountNotFoundError(LookupError):
+    pass
+
+
+class InsufficientFundsError(ValueError):
+    pass
+
+
+class IdempotencyConflictError(ValueError):
+    pass
+
+
 def withdraw(balance: float, amount: float):
     if amount <= 0:
         return "Withdrawal amount must be greater than zero."
-
     elif amount <= balance:
         return balance - amount
-
     else:
         return f"Insufficient funds. Current balance: {balance}"
 
 
-def transfer_money(amount, idempotency_key: str):
-    #check missing amount
+def transfer_money(
+    from_account : str,
+    to_account : str,
+    amount : int,
+    idempotency_key : str
+):
+    # 1. Validate amount
     if amount is None:
         raise ValueError("Transfer amount must be provided.")
-    #reject boolean and non-numeric values
-    if isinstance(amount,bool) or not isinstance(amount,(int,float)):
-        raise TypeError("Transfer amount must be a number.") 
-    #reject negative and zero values
-    
+
+    if isinstance(amount, bool) or not isinstance(amount, int):
+        raise TypeError("Transfer amount must be an integer.")
+
     if amount <= 0:
         raise ValueError("Transfer amount must be greater than zero.")
+
+    # 2. Validate sender and receiver are different
+    if from_account == to_account:
+        raise ValueError("Sender and receiver accounts must be different.")
+
+    # 3. Check idempotency
+    existing_transactions =get_transaction(idempotency_key)
+
+    if existing_transactions:
+        same_request=(
+            existing_transactions["from_account"] == from_account
+            and existing_transactions["to_account"] == to_account
+            and existing_transactions["amount"] == amount
+        )
+        if same_request:
+            return existing_transactions["message"]
+
+        raise IdempotencyConflictError(
+            "Idempotency key already used with a different request."
+            )
+    
+    # 4. Retrieve account balances
+    sender_balance = get_account(from_account)
+    receiver_balance = get_account(to_account)
+
+    if sender_balance is None:
+        raise AccountNotFoundError("Sender account not found.")
+
+    if receiver_balance is None:
+        raise AccountNotFoundError("Receiver account not found.")
+    
+    # 5. Check sufficient balance
+    if sender_balance < amount:
+        raise InsufficientFundsError("Insufficient funds.")
+
+    # 6. Calculate new balances
+    new_sender_balance = sender_balance - amount
+    new_receiver_balance = receiver_balance + amount
+
+    # 7. Update sender balance
+    if not update_account_balance(from_account, new_sender_balance):
+        raise AccountNotFoundError("Sender account not found.")
+
+    # 8. Update receiver balance
+    if not update_account_balance(to_account, new_receiver_balance):
+        # Restore sender balance if receiver update fails
+        update_account_balance(from_account, sender_balance)
+        raise AccountNotFoundError("Receiver account not found.")
+
+    # 9. Create transaction record
+    transaction = {
+        "transaction_id": str(uuid4()),
+        "idempotency_key": idempotency_key,
+        "from_account": from_account,
+        "to_account": to_account,
+        "amount": amount,
+        "status": "SUCCESS",
+        "message": "Transfer completed"
+    }
+
+    # 10. Save transaction
     try:
-        # Check if the transaction with the given idempotency key already exists
-        existing_transaction = get_transaction(idempotency_key)
-        if existing_transaction:
-            if existing_transaction["amount"] != amount:
-                raise ValueError("Idempotency key already used with a different amount.")
-            return existing_transaction["message"]
-        
-        response = payment_gateway(amount)
+        save_transaction(idempotency_key, transaction)
+    except Exception:
+        # Restore balances if transaction recording fails
+        update_account_balance(from_account, sender_balance)
+        update_account_balance(to_account, receiver_balance)
+        raise
 
-        if response == "Payment successful":
-            save_transaction(idempotency_key, {"idempotency_key": idempotency_key,"amount": amount,"message": "Transfer completed"})
-            # result = get_transaction(idempotency_key)
-            return "Transfer completed"
-
-        return "Transfer failed"
-    except TimeoutError:
-        raise TimeoutError("Gateway timeout")
-    except ConnectionError:
-        raise ConnectionError("Gateway connection error")
+    return transaction["message"]
