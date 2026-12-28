@@ -8,6 +8,7 @@ from app.repositories.transaction_repository import(
     get_transaction,
     save_transaction
 )
+from app.core.database import get_connection
 
 class AccountNotFoundError(LookupError):
     pass
@@ -51,67 +52,61 @@ def transfer_money(
         raise ValueError("Sender and receiver accounts must be different.")
 
     # 3. Check idempotency
-    existing_transactions =get_transaction(idempotency_key)
+    with get_connection() as conn:
+        existing_transactions =get_transaction(idempotency_key,conn)
 
-    if existing_transactions:
-        same_request=(
-            existing_transactions["from_account"] == from_account
-            and existing_transactions["to_account"] == to_account
-            and existing_transactions["amount"] == amount
-        )
-        if same_request:
-            return existing_transactions["message"]
-
-        raise IdempotencyConflictError(
-            "Idempotency key already used with a different request."
+        if existing_transactions:
+            same_request=(
+                existing_transactions["from_account"] == from_account
+                and existing_transactions["to_account"] == to_account
+                and existing_transactions["amount"] == amount
             )
+            if same_request:
+                return existing_transactions["message"]
+
+            raise IdempotencyConflictError(
+                "Idempotency key already used with a different request."
+                )
     
-    # 4. Retrieve account balances
-    sender_balance = get_account(from_account)
-    receiver_balance = get_account(to_account)
+        # 4. Retrieve account balances
+        sender_balance = get_account(from_account,conn)
+        receiver_balance = get_account(to_account,conn)
 
-    if sender_balance is None:
-        raise AccountNotFoundError("Sender account not found.")
+        if sender_balance is None:
+            raise AccountNotFoundError("Sender account not found.")
 
-    if receiver_balance is None:
-        raise AccountNotFoundError("Receiver account not found.")
-    
-    # 5. Check sufficient balance
-    if sender_balance < amount:
-        raise InsufficientFundsError("Insufficient funds.")
+        if receiver_balance is None:
+            raise AccountNotFoundError("Receiver account not found.")
+        
+        # 5. Check sufficient balance
+        if sender_balance < amount:
+            raise InsufficientFundsError("Insufficient funds.")
 
-    # 6. Calculate new balances
-    new_sender_balance = sender_balance - amount
-    new_receiver_balance = receiver_balance + amount
+        # 6. Calculate new balances
+        new_sender_balance = sender_balance - amount
+        new_receiver_balance = receiver_balance + amount
 
-    # 7. Update sender balance
-    if not update_account_balance(from_account, new_sender_balance):
-        raise AccountNotFoundError("Sender account not found.")
+        # 7. Update sender balance
+        if not update_account_balance(from_account, new_sender_balance,conn):
+            raise AccountNotFoundError("Sender account not found.")
 
-    # 8. Update receiver balance
-    if not update_account_balance(to_account, new_receiver_balance):
-        # Restore sender balance if receiver update fails
-        update_account_balance(from_account, sender_balance)
-        raise AccountNotFoundError("Receiver account not found.")
+        # 8. Update receiver balance
+        if not update_account_balance(to_account, new_receiver_balance,conn):
+            # Restore sender balance if receiver update fails
+            raise AccountNotFoundError("Receiver account not found.")
 
-    # 9. Create transaction record
-    transaction = {
-        "transaction_id": str(uuid4()),
-        "idempotency_key": idempotency_key,
-        "from_account": from_account,
-        "to_account": to_account,
-        "amount": amount,
-        "status": "SUCCESS",
-        "message": "Transfer completed"
-    }
+        # 9. Create transaction record
+        transaction = {
+            "transaction_id": str(uuid4()),
+            "idempotency_key": idempotency_key,
+            "from_account": from_account,
+            "to_account": to_account,
+            "amount": amount,
+            "status": "SUCCESS",
+            "message": "Transfer completed"
+        }
 
-    # 10. Save transaction
-    try:
-        save_transaction(idempotency_key, transaction)
-    except Exception:
-        # Restore balances if transaction recording fails
-        update_account_balance(from_account, sender_balance)
-        update_account_balance(to_account, receiver_balance)
-        raise
+        # 10. Save transaction
+        save_transaction(idempotency_key,transaction,conn)
 
     return transaction["message"]

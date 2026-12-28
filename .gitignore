@@ -3,3 +3,7 @@
 .pytest_cache/
 .env
 venv/
+# SQLite database files
+*.db
+*.db-shm
+*.db-wal

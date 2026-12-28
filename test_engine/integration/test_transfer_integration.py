@@ -14,7 +14,7 @@ def test_transfer_api(client):
     response = client.post("/transfer", json=payload)
     
     txn = get_transaction("INT-TXN-001")
-    
+    assert get_transaction("INT-TXN-002") is None
     assert txn is not None
     assert response.status_code == 200
     assert response.json()["message"] == "Transfer completed"

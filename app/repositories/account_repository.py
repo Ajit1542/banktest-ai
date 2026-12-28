@@ -1,20 +1,33 @@
-accounts={
-    "ACC1001":25000,
-    "ACC1002":50000,
-    "ACC1003":75000,
-    "ACC1004": 0,
+from app.core.database import get_connection
 
-}
 
-def get_account(account_id:str)->int|None:
+
+def get_account(account_id: str,conn=None) -> int | None:
     """
     Get the account details 
     Args: account_number (str): The account number to retrieve details for.
+          conn : - If conn is provided, execute the SELECT query using that connection.
+                - If conn is not provided, open a connection using get_connection()
     Returns: int|None: The account balance if found, otherwise None.
     """
-    return accounts.get(account_id)
+    if conn is not None:
+        row = conn.execute(
+            "SELECT balance FROM accounts WHERE account_id = ?",
+                (account_id,)
+            ).fetchone()
+        return row["balance"] if row else None
+    
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT balance FROM accounts WHERE account_id = ?",
+            (account_id,)
+        ).fetchone()
+        
+        if row:
+            return row["balance"]
+        return None
 
-def update_account_balance(account_id: str, new_balance: int)->bool:
+def update_account_balance(account_id: str, new_balance: int,conn = None) -> bool:
     """
     Update the account_balance.
     Args: account_id (str): The account number to update balance.
@@ -22,8 +35,40 @@ def update_account_balance(account_id: str, new_balance: int)->bool:
     Returns : True:  if updated.
               False: if the account doesn't exist
     """
-    if account_id in accounts:
-        accounts[account_id] = new_balance
+    if conn is not None:
+        cursor = conn.execute(
+            "UPDATE accounts SET balance = ? WHERE account_id = ?",
+            (new_balance, account_id)
+                )
+        return cursor.rowcount > 0
+    
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "UPDATE accounts SET balance = ? WHERE account_id = ?",
+            (new_balance, account_id)
+        )
+        return cursor.rowcount > 0
+
+def create_account(account_id: str, balance: int, conn=None) -> bool:
+    """
+    Create a new account with an initial balance.
+    Args:
+        account_id (str): The unique account ID.
+        balance (int): The initial balance for the account.
+    Returns:
+        bool: True after successful insertion.
+    """
+    if conn is not None:
+        conn.execute(
+            "INSERT INTO accounts (account_id, balance) VALUES (?, ?)",
+            (account_id, balance)
+            )
         return True
-    return False 
+    
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO accounts (account_id, balance) VALUES (?, ?)",
+            (account_id, balance)
+        )
+    return True
 
