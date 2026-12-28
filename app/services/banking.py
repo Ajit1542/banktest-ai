@@ -30,6 +30,6 @@ def transfer_money(amount):
 
         return "Transfer failed"
     except TimeoutError:
-        return "Gateway timeout"
+        raise TimeoutError("Gateway timeout")
     except ConnectionError:
-        return "Gateway connection error"
+        raise ConnectionError("Gateway connection error")
