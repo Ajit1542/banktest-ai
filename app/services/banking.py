@@ -53,6 +53,7 @@ def transfer_money(
 
     # 3. Check idempotency
     with get_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         existing_transactions =get_transaction(idempotency_key,conn)
 
         if existing_transactions:
