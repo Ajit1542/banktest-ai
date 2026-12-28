@@ -27,3 +27,6 @@ def transfer_money_endpoint(request: TransferRequest):
 
     except ConnectionError as e:
         raise HTTPException(status_code=503, detail=str(e))
+    
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))

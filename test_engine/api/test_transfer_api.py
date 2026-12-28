@@ -35,3 +35,58 @@ def test_transfer_api(mock_gateway,client,gateway_response, expected_status, exp
     assert response.status_code == expected_status
     assert response.json() == expected_response
     mock_gateway.assert_called_once_with(5000)
+
+@patch("app.services.banking.payment_gateway")
+def test_api_duplicate_transaction_same_key(mock_gateway, client):
+    mock_gateway.return_value = "Payment successful"
+    payload = {
+    "idempotency_key": "API-DUP-001",
+    "amount": 5000
+    }
+    response1 = client.post("/transfer", json=payload)
+    response2 = client.post("/transfer", json=payload)
+
+    assert response1.status_code == 200
+    assert response1.json() == {"message": "Transfer completed"}
+    assert response2.status_code == 200
+    assert response2.json() == {"message": "Transfer completed"}
+    mock_gateway.assert_called_once_with(5000)
+
+@patch("app.services.banking.payment_gateway")
+def test_api_duplicate_transaction_different_amount(mock_gateway, client):
+    mock_gateway.return_value = "Payment successful"
+    payload1 = {
+        "idempotency_key": "API-DUP-002",
+        "amount": 5000}
+    payload2 = {
+        "idempotency_key": "API-DUP-002",
+        "amount": 1000}
+
+    response1 = client.post("/transfer", json=payload1)
+    response2 = client.post("/transfer", json=payload2)
+
+    assert response1.status_code == 200
+    assert response1.json() == {"message": "Transfer completed"}
+    assert response2.status_code == 409
+    assert response2.json() == {"detail": "Idempotency key already used with a different amount."}
+
+    mock_gateway.assert_called_once_with(5000)
+
+@pytest.mark.parametrize(
+    "request_payload, expected_http_status_code",
+    [
+        ({"idempotency_key":None, "amount": 5000}, 422),  # None idempotency_key
+        ({"amount": 5000}, 422),  # Missing idempotency_key
+        ({}, 422),  # Missing both idempotency_key and amount
+        ({"idempotency_key":"API-TXN-002", "amount": None}, 422),  # Missing amount
+        ({"idempotency_key":"API-TXN-003", "amount": -100}, 422),  # Negative amount
+        ({"idempotency_key":"API-TXN-004", "amount": 0}, 422),  # Zero amount
+
+    ]
+)
+@patch("app.services.banking.payment_gateway")
+def test_transfer_api_invalid_request(mock_gateway, client, request_payload, expected_http_status_code):
+    mock_gateway.return_value = "Payment successful"
+    response = client.post("/transfer", json=request_payload)
+    assert response.status_code == expected_http_status_code
+    mock_gateway.assert_not_called()
