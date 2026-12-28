@@ -14,7 +14,7 @@ def test_health_check(client):
     assert response.json() == {"status": "healthy"}
 
 def test_transfer_money_endpoint(client):
-    response = client.post("/transfer", json={"amount": 0})
+    response = client.post("/transfer", json={"idempotency_key": "API-TXN-001", "amount": 0})
     assert response.json()["detail"][0]["type"] == "greater_than"
     assert response.status_code == 422  # Unprocessable Entity due to validation error
 
@@ -31,7 +31,7 @@ def test_transfer_money_endpoint(client):
 @patch("app.services.banking.payment_gateway")
 def test_transfer_api(mock_gateway,client,gateway_response, expected_status, expected_response):
     mock_gateway.side_effect = [gateway_response]
-    response = client.post("/transfer", json={"amount": 5000})
+    response = client.post("/transfer", json={"amount": 5000, "idempotency_key": "API-TXN-001"})
     assert response.status_code == expected_status
     assert response.json() == expected_response
     mock_gateway.assert_called_once_with(5000)

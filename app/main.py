@@ -15,7 +15,7 @@ def health_check():
 @app.post("/transfer", response_model=TransferResponse)
 def transfer_money_endpoint(request: TransferRequest):
     try:
-        result_message = transfer_money(request.amount)
+        result_message = transfer_money(request.amount, request.idempotency_key)
 
         if result_message == "Transfer failed":
             raise HTTPException(status_code=400, detail=result_message)
