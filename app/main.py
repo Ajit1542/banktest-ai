@@ -1,12 +1,24 @@
 from fastapi import FastAPI,HTTPException
 from app.schemas.transfer import TransferRequest, TransferResponse
-from app.schemas.account import AccountBalanceResponse
+from app.repositories.account_repository import AccountAlreadyExistsError
+from app.schemas.account import (
+    AccountBalanceResponse,
+    OpenAccountRequest,
+    OpenAccountResponse
+)
 from app.services.banking import (
     transfer_money,
     AccountNotFoundError
 )
-from app.services.accounts import get_account_balance
-
+from app.services.accounts import (
+    get_account_balance,
+    get_account_transaction_history,
+    open_account
+)
+from app.schemas.transaction import( 
+    TransactionHistoryItem,
+    TransactionHistoryResponse
+)
 
 
 
@@ -55,3 +67,42 @@ def get_account_balance_endpoint(account_id:str):
         return AccountBalanceResponse(account_id=account_id,balance=balance)
     except ValueError as e:
         raise HTTPException(status_code=404,detail=str(e))
+
+@app.get(
+    "/accounts/{account_id}/transactions",
+    response_model=TransactionHistoryResponse
+)
+def get_account_transaction_history_endpoint(account_id: str):
+    try:
+        transaction_history = get_account_transaction_history(account_id)
+
+        return TransactionHistoryResponse(
+            account_id=account_id,
+            transactions=transaction_history
+        )
+
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+@app.post(
+    "/accounts",
+    response_model=OpenAccountResponse,
+    status_code=201
+)
+def open_account_endpoint(request:OpenAccountRequest):
+    try:
+        result = open_account(
+            account_id= request.account_id,
+            initial_balance=request.initial_balance
+        )
+        
+        return OpenAccountResponse(
+            account_id=request.account_id,
+            balance=request.initial_balance,
+            message=result
+        )
+    except AccountAlreadyExistsError as e:
+        raise HTTPException(
+            status_code= 409, detail=str(e)
+        )
+    

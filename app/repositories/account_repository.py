@@ -1,6 +1,8 @@
+import sqlite3
 from app.core.database import get_connection
 
-
+class AccountAlreadyExistsError(ValueError):
+    pass
 
 def get_account(account_id: str,conn=None) -> int | None:
     """
@@ -59,16 +61,27 @@ def create_account(account_id: str, balance: int, conn=None) -> bool:
         bool: True after successful insertion.
     """
     if conn is not None:
-        conn.execute(
-            "INSERT INTO accounts (account_id, balance) VALUES (?, ?)",
-            (account_id, balance)
-            )
+        try:
+            conn.execute(
+                "INSERT INTO accounts (account_id, balance) VALUES (?, ?)",
+                (account_id, balance)
+                )
+        except sqlite3.IntegrityError as exc:
+            raise AccountAlreadyExistsError(
+                f"Account '{account_id}' already exists."
+            ) from exc
+        
         return True
     
     with get_connection() as conn:
-        conn.execute(
-            "INSERT INTO accounts (account_id, balance) VALUES (?, ?)",
-            (account_id, balance)
-        )
+        try:
+            conn.execute(
+                "INSERT INTO accounts (account_id, balance) VALUES (?, ?)",
+                (account_id, balance)
+            )
+        except sqlite3.IntegrityError as exc:
+                    raise AccountAlreadyExistsError(
+                        f"Account '{account_id}' already exists."
+                    ) from exc
     return True
 

@@ -82,3 +82,29 @@ def clear_transactions() -> None:
     """
     with get_connection() as conn:
         conn.execute("DELETE FROM transactions")
+
+def get_account_transactions(account_id: str, conn=None)->list[dict]:
+    """
+    Retrieve all transactions for a given account_id.
+
+    Args:
+        account_id (str): The account ID to fetch transactions for.
+        conn (sqlite3.Connection, optional): Existing DB connection for atomic transactions.
+
+    Returns:
+        list[dict]: A list of transaction dictionaries.
+    """
+    query = """
+        SELECT *
+        FROM transactions
+        WHERE from_account = ? OR to_account = ?
+        ORDER BY rowid DESC
+    """
+
+    if conn is not None:
+        rows = conn.execute(query, (account_id, account_id)).fetchall()
+        return [dict(row) for row in rows]
+
+    with get_connection() as conn:
+        rows = conn.execute(query, (account_id,account_id)).fetchall()
+        return [dict(row) for row in rows]
