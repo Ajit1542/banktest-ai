@@ -182,3 +182,6 @@ def test_transfer_api_same_key_different_amount(client):
     assert response2.json()["detail"]
     assert get_account("ACC1001") == 20000
     assert get_account("ACC1002") == 55000
+
+def test_get_account_transactions_empty(client):
+    pass

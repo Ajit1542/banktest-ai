@@ -4,9 +4,9 @@ from app.services.accounts import (
     get_account,
     get_account_balance,
     open_account,
-    AccountAlreadyExistsError
+    get_account_transaction_history,
 )
-
+from app.repositories.account_repository import AccountAlreadyExistsError
 
 # Existing account returns the correct balance.
 @patch("app.services.accounts.get_account")
@@ -67,3 +67,119 @@ def test_open_account_invalid_balance(
 
     assert get_account("ACC1005") is None
  
+
+@patch("app.services.accounts.get_account_transactions")
+@patch("app.services.accounts.get_account")
+def test_accounts_transactions_history_with_no_transaction(
+    mock_get_account,
+    mock_get_transactions
+):
+    mock_get_account.return_value = 25000
+    mock_get_transactions.return_value = []
+
+    result = get_account_transaction_history("ACC1001")
+
+    assert result == []
+    mock_get_account.assert_called_once_with("ACC1001")
+    mock_get_transactions.assert_called_once_with("ACC1001")
+
+   
+@patch("app.services.accounts.get_account_transactions")
+@patch("app.services.accounts.get_account")
+
+def test_accounts_transactions_history_with_type_debit(
+    mock_get_account,
+    mock_get_transactions
+):
+    mock_get_account.return_value = 25000
+    mock_get_transactions.return_value = [{
+    "transaction_id": "TXN001",
+    "from_account": "ACC1001",
+    "to_account": "ACC1002",
+    "amount": 5000,
+    "status": "SUCCESS",
+    "message": "Transfer completed"
+    }]
+
+    result = get_account_transaction_history("ACC1001")
+
+    assert result[0]["type"] == "DEBIT"
+    assert result[0]["transaction_id"] == "TXN001"
+    assert result[0]["amount"] == 5000
+    mock_get_account.assert_called_once_with("ACC1001")
+    mock_get_transactions.assert_called_once_with("ACC1001")
+
+
+@patch("app.services.accounts.get_account_transactions")
+@patch("app.services.accounts.get_account")
+def test_accounts_transactions_history_with_type_credit(
+    mock_get_account,
+    mock_get_transactions
+):
+    mock_get_account.return_value = 25000
+    mock_get_transactions.return_value = [{
+    "transaction_id": "TXN001",
+    "from_account": "ACC1002",
+    "to_account": "ACC1001",
+    "amount": 5000,
+    "status": "SUCCESS",
+    "message": "Transfer completed"
+    }]
+
+    result = get_account_transaction_history("ACC1001")
+
+    assert result[0]["type"] == "CREDIT"
+    assert result[0]["transaction_id"] == "TXN001"
+    assert result[0]["amount"] == 5000
+    mock_get_account.assert_called_once_with("ACC1001")
+    mock_get_transactions.assert_called_once_with("ACC1001")
+
+@patch("app.services.accounts.get_account_transactions")
+@patch("app.services.accounts.get_account")
+def test_accounts_transactions_history_with_non_existent_account(
+    mock_get_account,
+    mock_get_transactions
+):
+    mock_get_account.return_value = None
+
+    with pytest.raises(ValueError, match="Account Not Found."):
+        get_account_transaction_history("ACC9999")
+
+    mock_get_account.assert_called_once_with("ACC9999")
+    mock_get_transactions.assert_not_called()
+
+@patch("app.services.accounts.get_account_transactions")
+@patch("app.services.accounts.get_account")
+
+def test_accounts_transactions_history_with_multiple_transactions(
+    mock_get_account,
+    mock_get_transactions
+):
+    mock_get_account.return_value = 23000
+    mock_get_transactions.return_value = [{
+        "transaction_id": "TXN001",
+        "from_account": "ACC1001",
+        "to_account": "ACC1002",
+        "amount": 5000,
+        "status": "SUCCESS",
+        "message": "Transfer completed"
+    },
+    {
+        "transaction_id": "TXN002",
+        "from_account": "ACC1003",
+        "to_account": "ACC1001",
+        "amount": 3000,
+        "status": "SUCCESS",
+        "message": "Transfer completed"
+        },]
+
+    result = get_account_transaction_history("ACC1001")
+    assert len(result) ==2
+    assert result[0]["type"] == "DEBIT"
+    assert result[0]["transaction_id"] == "TXN001"
+    assert result[0]["amount"] == 5000
+    assert result[1]["type"] == "CREDIT"
+    assert result[1]["transaction_id"] == "TXN002"
+    assert result[1]["amount"] == 3000
+    mock_get_account.assert_called_once_with("ACC1001")
+    mock_get_transactions.assert_called_once_with("ACC1001")
