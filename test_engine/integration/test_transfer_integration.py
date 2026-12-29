@@ -5,9 +5,13 @@ from unittest.mock import patch
 from app.repositories.account_repository import get_account
 from app.repositories.transaction_repository import get_transaction
 from app.repositories.account_repository import (
-    get_account,
     update_account_balance
 )
+from app.services.banking import transfer_money
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
+
 def test_transfer_api(client):
     payload = {
         "idempotency_key": "INT-TXN-001",
@@ -83,3 +87,30 @@ def test_concurrent_transfers(client):
     txn2 = get_transaction("INT-TXN-002")
 
     assert (txn1 is not None) + (txn2 is not None) == 1
+
+
+def test_transfer_logs_unexpected_exception(monkeypatch, caplog):
+
+    def mock_save_transaction(*args, **kwargs):
+        raise RuntimeError("Database failure")
+
+    monkeypatch.setattr(
+        "app.services.banking.save_transaction",
+        mock_save_transaction
+    )
+    with pytest.raises(RuntimeError) as exc_info:
+        transfer_money(
+            from_account="ACC1001",
+            to_account="ACC1002",
+            amount=5000,
+            idempotency_key="LOG-TEST-001"
+        )
+
+    assert str(exc_info.value) == "Database failure"
+    assert "Unexpected error during money transfer" in caplog.text
+    assert any(
+        record.exc_info is not None
+        for record in caplog.records
+    )
+    assert get_account("ACC1001") == 25000
+    assert get_account("ACC1002") == 50000

@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from uuid import UUID
+
 from app.repositories.account_repository import get_account
 
 def test_root(client):
@@ -183,5 +186,33 @@ def test_transfer_api_same_key_different_amount(client):
     assert get_account("ACC1001") == 20000
     assert get_account("ACC1002") == 55000
 
-def test_get_account_transactions_empty(client):
-    pass
+def test_request_id_in_response_header(client):
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert "X-Request-ID" in response.headers
+
+
+def test_concurrent_request_ids_are_unique(client):
+    def make_request():
+        return client.get("/health")
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = [
+            executor.submit(make_request)
+            for _ in range(5)
+        ]
+
+        responses = [future.result() for future in futures]
+
+    request_ids = [
+        response.headers["X-Request-ID"]
+        for response in responses
+    ]
+
+    assert all(response.status_code == 200 for response in responses)
+    assert len(request_ids) == 5
+    assert len(set(request_ids)) == 5
+
+    for request_id in request_ids:
+        UUID(request_id)
