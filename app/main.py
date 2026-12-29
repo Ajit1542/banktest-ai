@@ -16,7 +16,6 @@ from app.services.accounts import (
     open_account
 )
 from app.schemas.transaction import( 
-    TransactionHistoryItem,
     TransactionHistoryResponse
 )
 
@@ -95,7 +94,7 @@ def open_account_endpoint(request:OpenAccountRequest):
             account_id= request.account_id,
             initial_balance=request.initial_balance
         )
-        
+
         return OpenAccountResponse(
             account_id=request.account_id,
             balance=request.initial_balance,

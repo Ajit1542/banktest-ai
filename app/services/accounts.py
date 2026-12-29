@@ -1,7 +1,7 @@
 from app.repositories.account_repository import(
     get_account,
     create_account,
-    AccountAlreadyExistsError
+    
 )
 from app.repositories.transaction_repository import get_account_transactions
 
