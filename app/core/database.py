@@ -1,16 +1,9 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
-
-# Get the project root directory
-BASE_DIR = Path(__file__).resolve().parents[2]
-
-# SQLite database file location
-DATABASE_PATH = BASE_DIR / "banktest.db"
-TEST_DATABASE_PATH = BASE_DIR / "banktest_test.db"
+from app.core.config import DATABASE_PATH, TEST_DATABASE_PATH
 
 ACTIVE_DATABASE_PATH = DATABASE_PATH
-
 
 def configure_database(database_path):
     global ACTIVE_DATABASE_PATH

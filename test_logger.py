@@ -1,9 +1,9 @@
-from app.core.logger import get_logger
+from pathlib import Path
+from ai.requirement_engine.document_loader import load_document
+from ai.requirement_engine.requirement_extractor import extract_requirements
 
-logger = get_logger(__name__)
+BASE_DIR = Path(__file__).resolve().parents[2]
+file_path = BASE_DIR / "documents" / "sample_fsd" / "fund_transfer_fsd.txt"
 
-logger.debug("Debug message")
-logger.info("BankTest AI logger initialized")
-logger.warning("This is a warning")
-logger.error("This is an error")
-logger.critical("Critical issue detected")
+document_text = load_document(str(file_path))
+extract_requirements(document_text)

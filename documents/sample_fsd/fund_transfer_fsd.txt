@@ -1,0 +1,43 @@
+# Functional Specification Document
+
+## Module: Fund Transfer
+
+### 1. Business Overview
+The Fund Transfer module allows customers to transfer money between two valid bank accounts.
+
+### 2. Functional Requirements
+
+**FR-001: Account Validation**
+The system must verify that both sender and receiver accounts exist before processing a transfer.
+
+**FR-002: Transfer Amount Validation**
+The transfer amount must be a positive integer greater than zero. Decimal and negative amounts must be rejected.
+
+**FR-003: Sufficient Balance**
+The sender must have sufficient available balance to complete the transfer.
+
+**FR-004: Same Account Restriction**
+The sender and receiver account numbers must be different.
+
+**FR-005: Balance Update**
+After a successful transfer, the sender account must be debited and the receiver account must be credited by the same amount.
+
+**FR-006: Transaction Record**
+Every successful transfer must generate a unique transaction ID and store the transaction details.
+
+**FR-007: Duplicate Transaction Prevention**
+If the same transfer request is submitted multiple times with the same idempotency key and identical request details, the system must not process the transfer more than once.
+
+### 3. Expected Error Scenarios
+- Sender account does not exist.
+- Receiver account does not exist.
+- Insufficient sender balance.
+- Zero or negative transfer amount.
+- Decimal transfer amount.
+- Sender and receiver are identical.
+- Idempotency key reused with different request details.
+
+### 4. Non-Functional Requirements
+- Transfer operations must maintain data consistency.
+- Failed transfers must not partially update account balances.
+- API requests must be traceable using unique request IDs.
