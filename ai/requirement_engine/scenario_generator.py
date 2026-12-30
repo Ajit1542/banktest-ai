@@ -1,4 +1,9 @@
 import re
+from ai.requirement_engine.schemas import (
+    TestScenario,
+    Requirement
+)
+
 
 POSITIVE_KEYWORDS = [
     "valid",
@@ -69,22 +74,42 @@ def identify_scenario_types(description: str) -> list[str]:
 
 
 
-def generate_scenarios(requirements: list[dict]) -> list[dict]:
+def generate_scenarios(requirements: list[Requirement]) -> list[TestScenario]:
     scenarios = []
     for req in requirements:
-        req_id = req["requirement_id"]
-        title = req["title"].strip()
-        description = req.get("description", "").strip()
+        req_id = req.requirement_id
+        title = req.title.strip()
+        description = req.description.strip()
         scenario_types = identify_scenario_types(description)
         for index,scenario_type in enumerate(scenario_types,start=1):
             scenario_description = SCENARIO_TEMPLATES[scenario_type].format(title)
+            scenario_id = f"{req_id}-TS-{index:03d}"
             scenarios.append(
-                {
-                    "requirement_id":req_id,
-                    "scenario_id":f"{req_id}-TS-{index:03d}",
-                    "scenario_type":scenario_type,
-                    "scenario":scenario_description
-                }
+                TestScenario(
+                    requirement_id=req_id,
+                    scenario_id=scenario_id,
+                    scenario_type= scenario_type,
+                    scenario=scenario_description
+                )
             )
         
     return scenarios
+
+def identify_uncovered_requirements(
+    requirements: list[Requirement],
+    scenarios: list[TestScenario]
+) -> list[Requirement]:
+
+    covered_ids = {
+        scenario.requirement_id
+        for scenario in scenarios
+    }
+
+    uncovered_ids = {
+        req.requirement_id for req in requirements
+    } - covered_ids
+
+    return [
+        req for req in requirements
+        if req.requirement_id in uncovered_ids
+    ]

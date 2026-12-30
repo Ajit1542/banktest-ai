@@ -1,5 +1,7 @@
 import re
-def extract_requirements(document_text: str) -> list[dict]:
+from ai.requirement_engine.schemas import Requirement
+
+def extract_requirements(document_text: str) -> list[Requirement]:
     requirements = []
 
     # 1. Validate section headings
@@ -36,11 +38,11 @@ def extract_requirements(document_text: str) -> list[dict]:
     
         description = functional_section[start_position:end_position].strip()
         requirements.append(
-            {
-                "requirement_id": requirement_id,
-                "title": title,
-                "description": description,
-            }
+            Requirement(
+                requirement_id=requirement_id,
+                title=title,
+                description=description
+                )
         )
     return requirements
 

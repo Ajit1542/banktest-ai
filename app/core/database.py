@@ -1,5 +1,4 @@
 from contextlib import contextmanager
-from pathlib import Path
 import sqlite3
 from app.core.config import DATABASE_PATH, TEST_DATABASE_PATH
 
