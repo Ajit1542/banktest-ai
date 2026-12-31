@@ -2,7 +2,7 @@ from app.core.config import FSD_PATH
 from ai.requirement_engine.document_loader import load_document
 from ai.requirement_engine.requirement_extractor import extract_requirements
 from ai.requirement_engine.scenario_generator import (
-    generate_scenarios,
+    
     identify_uncovered_requirements
 )
 from ai.requirement_engine.schemas import( 
@@ -26,7 +26,7 @@ def process_fsd_with_scenarios(file_path: str = str(FSD_PATH))->RequirementAnaly
     for requirement in requirements:
         generated = generate_scenarios_for_requirement(requirement)
         scenarios.extend(generated)
-        
+
     uncovered_requirements = identify_uncovered_requirements(requirements,scenarios)
 
     total_requirements = len(requirements)

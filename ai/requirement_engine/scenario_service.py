@@ -12,7 +12,7 @@ from ai.llm.ollama_client import (
 )
 from ai.llm.response_parser import LLMResponseValidationError
 from ai.llm.semantic_validator import ScenarioSemanticError
-
+from ai.rag.retriever import RetrievalError
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +22,7 @@ LLM_ERRORS = (
     OllamaResponseError,
     LLMResponseValidationError,
     ScenarioSemanticError,
+    RetrievalError,
 )
 
 

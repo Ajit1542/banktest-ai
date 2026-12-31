@@ -87,3 +87,35 @@ def test_reject_invalid_boundary_scenario(requirement, valid_scenarios):
 
     with pytest.raises(ScenarioSemanticError):
         validate_scenario_semantics(requirement, valid_scenarios)
+
+def test_accepts_negative_scenario_with_negated_sufficient_balance():
+    requirement = Requirement(
+        requirement_id="FR-003",
+        title="Sufficient Balance",
+        description="The sender must have sufficient balance before transferring funds.",
+    )
+
+    scenarios = [
+        TestScenario(
+            requirement_id="FR-003",
+            scenario_id="SC-FR-003-001",
+            scenario_type="positive",
+            scenario="The sender has sufficient balance to complete the transfer.",
+        ),
+        TestScenario(
+            requirement_id="FR-003",
+            scenario_id="SC-FR-003-002",
+            scenario_type="negative",
+            scenario="The sender does not have sufficient balance to complete the transfer.",
+        ),
+        TestScenario(
+            requirement_id="FR-003",
+            scenario_id="SC-FR-003-003",
+            scenario_type="boundary",
+            scenario="The sender has exactly equals the amount required to successful transfer.",
+        ),
+    ]
+
+    result = validate_scenario_semantics(requirement, scenarios)
+
+    assert len(result) == 3
