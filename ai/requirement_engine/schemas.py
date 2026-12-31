@@ -55,14 +55,34 @@ class RequirementAnalysisResult(BaseModel):
 
 class TestCase(BaseModel):
     __test__ = False
+
     test_case_id: str
     requirement_id: str
     scenario_id: str
     title: str
     description: str
+
     preconditions: list[str] = Field(default_factory=list)
     test_data: dict = Field(default_factory=dict)
     steps: list[str]
     expected_result: str
+
     priority: Literal["low", "medium", "high"] = "medium"
+
+    # Human approval status
     status: Literal["pending", "approved", "rejected"] = "pending"
+
+    # Execution status
+    execution_status: Literal[
+        "not_run", "passed", "failed", "blocked"
+    ] = "not_run"
+
+
+class TestGenerationRequest(BaseModel):
+    __test__ = False
+    file_path: str | None = None
+class TestGenerationResult(BaseModel):
+    __test__ = False
+    analysis: RequirementAnalysisResult
+    test_cases: list[TestCase]
+    total_test_cases: int = Field(ge=0)

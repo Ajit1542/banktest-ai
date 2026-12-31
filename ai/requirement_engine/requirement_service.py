@@ -10,7 +10,9 @@ from ai.requirement_engine.schemas import(
     RequirementAnalysisResult,
     CoverageSummary
 )
-
+from ai.requirement_engine.scenario_service import (
+    generate_scenarios_for_requirement
+)
 
 def process_fsd(file_path: str = str(FSD_PATH)) -> list[Requirement]:
     document_text = load_document(file_path)
@@ -19,7 +21,12 @@ def process_fsd(file_path: str = str(FSD_PATH)) -> list[Requirement]:
 
 def process_fsd_with_scenarios(file_path: str = str(FSD_PATH))->RequirementAnalysisResult:
     requirements = process_fsd(file_path)
-    scenarios = generate_scenarios(requirements)
+    scenarios = []
+
+    for requirement in requirements:
+        generated = generate_scenarios_for_requirement(requirement)
+        scenarios.extend(generated)
+        
     uncovered_requirements = identify_uncovered_requirements(requirements,scenarios)
 
     total_requirements = len(requirements)

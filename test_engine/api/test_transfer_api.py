@@ -6,7 +6,7 @@ from app.repositories.account_repository import get_account
 def test_root(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert response.json() == {"message": "Welcome to the Banking API"}
+    assert response.json() == {"message": "Welcome to the BankTest API"}
 
 def test_health_check(client):
     response = client.get("/health")

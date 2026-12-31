@@ -30,8 +30,19 @@ def reset_database():
     with get_connection() as conn:
         conn.execute("DELETE FROM transactions")
         conn.execute("DELETE FROM accounts")
+        conn.execute("DELETE FROM test_cases")
 
     create_account("ACC1001", 25000)
     create_account("ACC1002", 50000)
     create_account("ACC1003", 75000)
     create_account("ACC1004", 0)
+
+@pytest.fixture(autouse=True)
+def setup_test_cases():
+    with get_connection() as conn:
+        conn.execute("DELETE FROM test_cases")
+
+    yield
+
+    with get_connection() as conn:
+        conn.execute("DELETE FROM test_cases")
